@@ -10,7 +10,8 @@ def save_session(file_path):
     session_path.parent.mkdir(parents=True, exist_ok=True)
 
     session_data = {
-        "active_file": str(Path(file_path).resolve())
+        "active_file": str(Path(file_path).resolve()),
+        "current_section": None
     }
 
     with session_path.open("w", encoding="utf-8") as f:
@@ -35,10 +36,21 @@ def load_session():
             if not isinstance(active_file, str) or not active_file.strip():
                 return None
 
-            return active_file
+            return session_data
 
     except (json.JSONDecodeError, OSError):
             return None
+
+def update_current_section(section_number):
+    session = load_session()
+
+    if session is None:
+        return
+    session["current_section"] = section_number
+    session_path = get_session_path()
+
+    with session_path.open("w", encoding="utf-8") as f:
+        json.dump(session, f, indent=4)
 
 def clear_session():
     session_path = get_session_path()

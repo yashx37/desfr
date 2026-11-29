@@ -2,8 +2,8 @@ import argparse
 from pathlib import Path
 from rich.console import Console
 from rich.markdown import Markdown
-from desfr.session import save_session, load_session, clear_session
-from desfr.markdown import extract_headings, number_headings, extract_section
+from desfr.session import save_session, load_session, clear_session, update_current_section
+from desfr.markdown import extract_headings, number_headings, extract_section, get_adjacent_section
 
 def main():
     parser = argparse.ArgumentParser(
@@ -25,6 +25,10 @@ def main():
 
     exit_parser = subparsers.add_parser("exit", help="Close the active document section")
 
+    next_parser = subparsers.add_parser("next", help="Navigate to the next section")
+
+    prev_parser = subparsers.add_parser("prev", help="Navigate to the previous section")
+
 
     args = parser.parse_args()
 
@@ -42,11 +46,11 @@ def main():
          print(f'Entered: {file.resolve()}')
 
     if args.command == "toc":
-        active_file = load_session()
+        session = load_session()
 
-        if active_file is None:
+        if session is None:
              parser.error("No active document. Enter a file first. Type desfr -h for help.")
-        file = Path(active_file)
+        file = Path(session["active_file"])
 
         if not file.exists():
              parser.error("The active document no longer exists.")
@@ -68,12 +72,13 @@ def main():
             )
 
     if args.command == "show":
-         active_file = load_session()
 
-         if active_file is None:
-              parser.error("No active document. Enter a document first. Type desfr --help")
+         session = load_session()
 
-         file = Path(active_file)
+         if session is None:
+              parser.error("No active document. Enter a document first. Type desfr -h")
+
+         file = Path(session["active_file"])
 
          if not file.exists():
               parser.error("The active document no longer exists")
@@ -85,12 +90,47 @@ def main():
 
          section = extract_section(content, headings, args.section)
 
+         if section is not None:
+              update_current_section(args.section)
+          
          if section is None:
               parser.error(f"Section '{args.section}' not found.")
 
          console.print(Markdown(section))
          return
-         
+
+    if args.command in {"next", "prev"}:
+         session = load_session()
+
+         if session is None:
+              parser.error("No active document. Enter a document session first. Type desfr -h for help.")
+
+         file = Path(session["active_file"])
+
+         if not file.exists():
+              parser.error("The active document no longer exists.")
+
+         content = file.read_text(encoding="utf_8")
+         headings = number_headings(extract_headings(content))
+
+         direction = args.command
+         current_section = session.get("current_section")
+
+         target = get_adjacent_section(headings, current_section, direction)
+
+         if target is None:
+              message = "Already at the last section." if direction == "next" else "Already at the start of the document."
+              print(message)
+              return
+
+         update_current_section(target["number"])
+         section = extract_section(content, headings, target["number"])
+
+         console.print(f"[bold][{target['number']}]: {target['title']}[/bold]\n")
+         console.print(Markdown(section))
+
+         return
+          
     if args.command == "exit":
          if load_session() is None:
               print("No active document session.")

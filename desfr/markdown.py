@@ -79,3 +79,20 @@ def extract_section(content, headings, section_number):
             break
 
     return "\n".join(lines[start:end])
+
+def get_adjacent_section(headings, current_section, direction):
+    if not headings:
+        return
+
+    section_numbers = [ h["number"] for h in headings]
+
+    if current_section not in section_numbers:
+        return headings[0] if direction == "next" else headings[-1]
+
+    current_index = section_numbers.index(current_section)
+    next_index = current_index + (1 if direction == "next" else -1)
+
+    if next_index < 0 or next_index >= len(headings):
+        return None
+
+    return headings[next_index]
