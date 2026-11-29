@@ -96,3 +96,10 @@ def get_adjacent_section(headings, current_section, direction):
         return None
 
     return headings[next_index]
+
+def get_section_progress(headings, section_number):
+    for index, heading in enumerate(headings):
+        if heading["number"] == section_number:
+            return index+1 , len(headings)
+
+    return None

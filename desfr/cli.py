@@ -3,7 +3,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.markdown import Markdown
 from desfr.session import save_session, load_session, clear_session, update_current_section
-from desfr.markdown import extract_headings, number_headings, extract_section, get_adjacent_section
+from desfr.markdown import extract_headings, number_headings, extract_section, get_adjacent_section, get_section_progress
 
 def main():
     parser = argparse.ArgumentParser(
@@ -48,6 +48,8 @@ def main():
     if args.command == "toc":
         session = load_session()
 
+        current_section = session.get("current_section") if session else None
+
         if session is None:
              parser.error("No active document. Enter a file first. Type desfr -h for help.")
         file = Path(session["active_file"])
@@ -67,9 +69,12 @@ def main():
         for heading in headings:
              indent = " " * (heading["level"]-1)
 
-             console.print(
-                  f"{indent}[bold][{heading['number']}][/bold] {heading['title']}"
-            )
+             if heading["number"] == current_section:
+                  console.print(f"{indent}[bold green][{heading['number']}] {heading['title']} <- current[/bold green]")
+             else:
+               console.print(
+                    f"{indent}[bold][{heading['number']}][/bold] {heading['title']}"
+               )
 
     if args.command == "show":
 
@@ -96,6 +101,9 @@ def main():
          if section is None:
               parser.error(f"Section '{args.section}' not found.")
 
+         current, total = get_section_progress(headings, args.section)
+
+         console.print(f"[dim]Section {current} of {total}[/dim]\n")
          console.print(Markdown(section))
          return
 
@@ -127,6 +135,10 @@ def main():
          section = extract_section(content, headings, target["number"])
 
          console.print(f"[bold][{target['number']}]: {target['title']}[/bold]\n")
+
+         current, total = get_section_progress(headings, target["number"])
+
+         console.print(f"[dim]Section {current} of {total}[/dim]\n")
          console.print(Markdown(section))
 
          return
