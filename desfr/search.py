@@ -11,14 +11,16 @@ from desfr.markdown import find_matches
 def interactive_search(content, headings):
     matches = []
     selected_index = 0
+    window_start = 0
 
     search_buffer = Buffer()
 
     def update_matches(_):
-        nonlocal matches, selected_index
+        nonlocal matches, selected_index,window_start
 
         matches = find_matches(content, headings, search_buffer.text)
         selected_index = 0
+        window_start = 0
 
     search_buffer.on_text_changed += update_matches
 
@@ -31,15 +33,26 @@ def interactive_search(content, headings):
         if not matches:
             return [("", "No matches found")]
 
-        for index, match in enumerate(matches):
+        total = len(matches)
+
+        start = window_start # we'll render max 5 results in the window at once
+        end = min(total, start+5)
+
+        for index in range(start, end):
+            match = matches[index]
+
             marker = "> " if index == selected_index else " "
             style = "class:selected" if index == selected_index else ""
 
             section = match["section_number"] or "No section"
             title = match["section_title"] or "Untitled"
 
-            result.append((style, f"{marker}[{section}] {title} | Line {match['line']}\n"))
-            result.append((style, f"   {match['text']}\n\n"))
+            result.append((
+                style,
+                f"{marker}[{index+1}/{total}] Section {section} | {title} | Line {match['line']}\n"
+            ))
+
+            result.append((style, f"    {match['text']}\n\n"))
 
         return result
 
@@ -47,15 +60,25 @@ def interactive_search(content, headings):
 
     @bindings.add("up")
     def previous_match(event):
-        nonlocal selected_index
+        nonlocal selected_index, window_start
         if matches:
             selected_index = (selected_index-1) % len(matches)
 
+            if selected_index < window_start:
+                window_start = selected_index
+            elif selected_index >= window_start+5:
+                window_start = max(0, len(matches)-5)
+
     @bindings.add("down")
     def next_match(event):
-        nonlocal selected_index
+        nonlocal selected_index, window_start
         if matches:
             selected_index = (selected_index + 1) % len(matches)
+
+            if selected_index >= window_start+5:
+                window_start = selected_index-4
+            elif selected_index < window_start:
+                window_start = 0
 
     @bindings.add("enter")
     def select_match(event):
