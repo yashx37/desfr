@@ -4,6 +4,7 @@ from rich.console import Console
 from rich.markdown import Markdown
 from desfr.session import save_session, load_session, clear_session, update_current_section
 from desfr.markdown import extract_headings, number_headings, extract_section, get_adjacent_section, get_section_progress
+from desfr.search import interactive_search
 
 def main():
     parser = argparse.ArgumentParser(
@@ -29,6 +30,10 @@ def main():
 
     prev_parser = subparsers.add_parser("prev", help="Navigate to the previous section")
 
+    find_parser = subparsers.add_parser(
+         "find",
+         help="Interactively search the active document"
+    )
 
     args = parser.parse_args()
 
@@ -151,6 +156,41 @@ def main():
          clear_session()
          print("Document session closed.")
          return
+
+    if args.command == "find":
+         session = load_session()
+
+         if session is None:
+              parser.error("No active document. Enter a document first")
+
+         file = Path(session["active_file"])
+
+         if not file.exists():
+               parser.error("The active document no longer exists")
+
+         content = file.read_text(encoding="utf-8")
+         headings = number_headings(extract_headings(content))
+
+         selected_match = interactive_search(content, headings)
+
+         if selected_match is None:
+              return
+
+         section_number = selected_match["section_number"]
+
+         if section_number is None:
+              print(f"No section heading found. Match at line {selected_match['line']}.")
+              return
+         section = extract_section(content, headings, section_number)
+
+         update_current_section(section_number)
+
+         current, total = get_section_progress(headings, section_number)
+
+         console.print(f"\n[dim]Section {current} of {total}[/dim]\n")
+         console.print(Markdown(section))
+     
+
     
     if args.command == "read":
         file = Path(args.filename)
