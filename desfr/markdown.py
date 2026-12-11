@@ -103,3 +103,33 @@ def get_section_progress(headings, section_number):
             return index+1 , len(headings)
 
     return None
+
+def find_matches(content, headings, query):
+    if not query:
+        return []
+    lines =  content.splitlines()
+    matches = []
+
+    heading_index = 0
+    current_heading = None
+
+    for line_number, line in enumerate(lines, start=1):
+
+        while(heading_index < len(headings) and headings[heading_index]["line"] <= line_number):
+            current_heading = headings[heading_index]
+            heading_index += 1
+
+        spans = [
+            (match.start(), match.end()) for match in re.finditer(re.escape(query), line, re.IGNORECASE)
+        ]
+
+        if spans:
+            matches.append({
+                "line": line_number,
+                "text": line,
+                "section_number": current_heading["number"] if current_heading else None,
+                "section_title": current_heading["title"] if current_heading else None,
+                "spans": spans
+            })
+
+    return matches
