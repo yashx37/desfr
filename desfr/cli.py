@@ -4,7 +4,7 @@ from rich.console import Console
 from rich.markdown import Markdown
 from desfr.session import save_session, load_session, clear_session, update_current_section
 from desfr.markdown import extract_headings, number_headings, extract_section, get_adjacent_section, get_section_progress
-from desfr.search import interactive_search
+from desfr.search import interactive_search, interactive_file_search
 
 def main():
     parser = argparse.ArgumentParser(
@@ -35,6 +35,18 @@ def main():
          help="Interactively search the active document"
     )
 
+    look_parser = subparsers.add_parser(
+     "look",
+     help="Interactively search .md files in current directory"
+    )
+
+    look_parser.add_argument(
+         "--exclude",
+         nargs="+",
+         default=[],
+         help="Exclude any directory whie searching for files"
+    )
+
     args = parser.parse_args()
 
     console = Console()
@@ -49,6 +61,18 @@ def main():
          save_session(file)
 
          print(f'Entered: {file.resolve()}')
+
+    if args.command == "look":
+         selected_file = interactive_file_search(
+              Path.cwd(),
+              args.exclude
+         )
+
+         if selected_file is None:
+              return
+
+         save_session(selected_file)
+         print(f"Entered: {selected_file.resolve()}")
 
     if args.command == "toc":
         session = load_session()
